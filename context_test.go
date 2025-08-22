@@ -3,6 +3,7 @@ package golangcontext
 import (
 	"context"
 	"fmt"
+	"runtime"
 	"testing"
 )
 
@@ -106,4 +107,47 @@ func TestContextWithValue(t *testing.T) {
 	fmt.Println(contextF.Value(ctxKey("c"))) // Got the value from its parent contextC
 	fmt.Println(contextF.Value(ctxKey("b"))) // Didn't find the value (nil)
 	fmt.Println(contextA.Value(ctxKey("b"))) // Didn't find the value, Can't get value from child context (nil)
+}
+
+
+func CreateCounterGoroutineLeak() chan int {
+	destination := make(chan int)
+
+	counter := 0
+	go func() {
+		defer close(destination)
+		for {
+			destination <- counter
+			counter++
+		}
+	}()
+
+	return destination
+}
+
+/*
+	Goroutine Leaks
+
+	- Check the total number of goroutines before running the program → it will be 2.  
+	- After running the program → it becomes 3.  
+	- The count does not go back to 2, because one goroutine keeps running in the background.  
+
+	This situation is called a goroutine leak, 
+	where unused goroutines stay alive and consume resources.
+*/
+
+func TestGoroutineLeak(t *testing.T) {
+	// check total goroutines before run the program
+	fmt.Println("Total Goroutines:", runtime.NumGoroutine())
+
+	destination := CreateCounterGoroutineLeak()
+
+	for n := range destination {
+		fmt.Println("Counter", n)
+		if n == 10 {
+			break
+		}
+	}
+	// check total goroutines after run the program
+	fmt.Println("Total Goroutines:", runtime.NumGoroutine())
 }

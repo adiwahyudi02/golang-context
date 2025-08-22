@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"runtime"
+	"sync"
 	"testing"
 )
 
@@ -150,4 +151,69 @@ func TestGoroutineLeak(t *testing.T) {
 	}
 	// check total goroutines after run the program
 	fmt.Println("Total Goroutines:", runtime.NumGoroutine())
+}
+
+/*
+	To fix the goroutine leak, we can use the context.WithCancel function.
+
+	Context WithCancel
+
+	- This function creates a new context that has a cancel function.
+	- When is a cancel signal needed in a context?
+	  Usually when we run another process and want to be able to send a cancel
+	  signal to stop that process.
+	- Often, this process runs in a separate goroutine. By using cancel,
+	  we can easily stop the goroutine execution.
+	- However, remember: the goroutine using the context must still check
+	  the context state. If it doesn’t, the cancel signal has no effect.
+	- To create a context with a cancel signal, we use:
+	    context.WithCancel(parent)
+*/
+
+func CreateCounterWithCancel(ctx context.Context, group *sync.WaitGroup) chan int {
+	destination := make(chan int)
+
+	group.Go(func() {
+		defer close(destination)
+		counter := 1
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			default:
+				destination <- counter
+				counter++
+			}
+		}
+	})
+
+	return destination
+}
+
+func TestContextWithCancel(t *testing.T) {
+	// check total goroutines before run the program
+	fmt.Println("(Before) Goroutines:", runtime.NumGoroutine())
+
+	group := &sync.WaitGroup{}
+	parent := context.Background()
+	ctx, cancel := context.WithCancel(parent)
+
+	destination := CreateCounterWithCancel(ctx, group)
+
+	// check total goroutines when the program is running
+	fmt.Println("(Running) Goroutines:", runtime.NumGoroutine())
+
+	for n := range destination {
+		fmt.Println("Counter", n)
+		if n == 10 {
+			break
+		}
+	}
+
+	cancel() // send cancel signal to context
+
+	group.Wait()
+
+	// check total goroutines after run the program
+	fmt.Println("(After) Goroutines:", runtime.NumGoroutine())
 }

@@ -262,3 +262,44 @@ func TestContextWithTimeout(t *testing.T) {
 	// check total goroutines after run the program
 	fmt.Println("(After) Goroutines:", runtime.NumGoroutine())
 }
+
+/*
+	Context WithDeadline
+
+	- Similar to timeout, we can also automatically cancel a context 
+	  using a deadline.
+	- The difference is:
+	    • Timeout: specifies a duration from now (e.g., 5 seconds).  
+	    • Deadline: specifies an exact point in time (e.g., today at 12 PM).
+	- Once the deadline is reached, the context is automatically canceled.
+	- This is useful when we want all operations to stop at a fixed time, 
+	  regardless of when they started.
+	- If the deadline is exceeded, any goroutines using the context 
+	  should stop to avoid wasted resources.
+	- To create a context with a deadline, we use:
+	    context.WithDeadline(parent, time)
+*/
+
+func TestContextWithDeadline(t *testing.T) {
+	// check total goroutines before run the program
+	fmt.Println("(Before) Goroutines:", runtime.NumGoroutine())
+
+	group := &sync.WaitGroup{}
+	parent := context.Background()
+	ctx, cancel := context.WithDeadline(parent, time.Now().Add(5 * time.Second))
+	defer cancel()
+
+	destination := CreateCounterWithCancel(ctx, group)
+
+	// check total goroutines when the program is running
+	fmt.Println("(Running) Goroutines:", runtime.NumGoroutine())
+
+	for n := range destination {
+		fmt.Println("Counter", n)
+	}
+
+	group.Wait()
+
+	// check total goroutines after run the program
+	fmt.Println("(After) Goroutines:", runtime.NumGoroutine())
+}

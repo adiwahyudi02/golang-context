@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"sync"
 	"testing"
+	"time"
 )
 
 /*
@@ -183,12 +184,31 @@ func CreateCounterWithCancel(ctx context.Context, group *sync.WaitGroup) chan in
 			default:
 				destination <- counter
 				counter++
+				// to simulate a long running process
+				time.Sleep(1 * time.Second)
 			}
 		}
 	})
 
 	return destination
 }
+
+/*
+	Context WithTimeout
+
+	- Besides adding values and manual cancel signals, we can also add 
+	  an automatic cancel signal with a timeout.
+	- With a timeout, we don’t need to call cancel manually. 
+	  The context will automatically be canceled once the specified 
+	  duration has passed.
+	- This is especially useful when performing operations such as 
+	  database queries or HTTP API calls, where we want to enforce 
+	  a maximum time limit.
+	- If the operation exceeds the timeout, the context is canceled 
+	  automatically, preventing resource leaks or hanging goroutines.
+	- To create a context with a timeout, we use:
+	    context.WithTimeout(parent, duration)
+*/
 
 func TestContextWithCancel(t *testing.T) {
 	// check total goroutines before run the program
@@ -211,6 +231,31 @@ func TestContextWithCancel(t *testing.T) {
 	}
 
 	cancel() // send cancel signal to context
+
+	group.Wait()
+
+	// check total goroutines after run the program
+	fmt.Println("(After) Goroutines:", runtime.NumGoroutine())
+}
+
+
+func TestContextWithTimeout(t *testing.T) {
+	// check total goroutines before run the program
+	fmt.Println("(Before) Goroutines:", runtime.NumGoroutine())
+
+	group := &sync.WaitGroup{}
+	parent := context.Background()
+	ctx, cancel := context.WithTimeout(parent, 5 * time.Second)
+	defer cancel()
+
+	destination := CreateCounterWithCancel(ctx, group)
+
+	// check total goroutines when the program is running
+	fmt.Println("(Running) Goroutines:", runtime.NumGoroutine())
+
+	for n := range destination {
+		fmt.Println("Counter", n)
+	}
 
 	group.Wait()
 

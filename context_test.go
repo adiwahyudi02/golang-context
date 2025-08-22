@@ -33,3 +33,77 @@ func TestContext(t *testing.T) {
 	todo := context.TODO()
 	fmt.Println(todo)
 }
+
+/*
+Parent and Child Context
+
+Parent & Child Relationship
+- Context in Go follows a parent-child hierarchy.
+- A parent context can create multiple child contexts.
+- Each child context has exactly one parent.
+- This is somewhat similar to inheritance in OOP.
+
+Propagation Rules
+1. Cancellation:
+   - If a parent context is canceled, ALL its children 
+     (and sub-children) are also canceled automatically.
+   - If a child is canceled, only that child (and its sub-children) 
+     are affected; the parent remains unaffected.
+
+2. Data Sharing:
+   - If data (key-value) is added to a parent context, 
+     its children and sub-children can access that data.
+   - If data is added to a child context, 
+     only that child and its descendants can access it 
+     — the parent does not inherit the data.
+
+---------------------------------------
+Immutability
+- Context objects are immutable.
+- Once created, a context cannot be changed.
+- Adding values, deadlines, or cancellation always produces 
+  a NEW child context, leaving the original untouched.
+
+---------------------------------------
+Context WithValue
+- By default, a context has no values.
+- You can attach key-value pairs using:
+    context.WithValue(parent, key, value)
+- This creates a new child context with the added value.
+- The parent context remains unchanged.
+
+Best Practice:
+- Use context values only for request-scoped data 
+  (e.g., user ID, auth token).
+- Avoid storing large objects or optional parameters.
+
+*/
+
+
+func TestContextWithValue(t *testing.T) {
+	type ctxKey string
+
+	contextA := context.Background()
+
+	contextB := context.WithValue(contextA, ctxKey("b"), "B")
+	contextC := context.WithValue(contextA, ctxKey("c"), "C")
+
+	contextD := context.WithValue(contextB, ctxKey("d"), "D")
+	contextE := context.WithValue(contextB, ctxKey("e"), "E")
+
+	contextF := context.WithValue(contextC, ctxKey("f"), "F")
+	contextG := context.WithValue(contextF, ctxKey("g"), "G")
+
+	fmt.Println(contextA)
+	fmt.Println(contextB)
+	fmt.Println(contextC)
+	fmt.Println(contextD)
+	fmt.Println(contextE)
+	fmt.Println(contextF)
+	fmt.Println(contextG)
+
+	fmt.Println(contextF.Value(ctxKey("f"))) // Got the value from contextF
+	fmt.Println(contextF.Value(ctxKey("c"))) // Got the value from its parent contextC
+	fmt.Println(contextF.Value(ctxKey("b"))) // Didn't find the value (nil)
+	fmt.Println(contextA.Value(ctxKey("b"))) // Didn't find the value, Can't get value from child context (nil)
+}
